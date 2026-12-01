@@ -1,0 +1,64 @@
+name: Gerar APK do Controle de Gastos
+
+on:
+  push:
+    branches: [apk-controle-de-gastos]
+    paths:
+      - "controle-de-gastos/**"
+      - ".github/workflows/apk-controle-de-gastos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: controle-de-gastos
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Criar o projeto Android
+        run: npx cap add android
+
+      - name: Copiar o app e aplicar o ícone
+        run: |
+          npx cap copy android
+          pip install --quiet pillow
+          python3 resources/apply-icons.py
+
+      - name: Gerar o APK
+        working-directory: controle-de-gastos/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Guardar o APK nos artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: controle-de-gastos-apk
+          path: controle-de-gastos/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publicar o APK em Releases
+        working-directory: controle-de-gastos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk controle-de-gastos.apk
+          gh release delete apk-controle-de-gastos --yes --cleanup-tag || true
+          gh release create apk-controle-de-gastos controle-de-gastos.apk \
+            --target "$GITHUB_SHA" \
+            --title "Controle de Gastos (APK)" \
+            --notes "APK de instalação direta. Baixe o arquivo controle-de-gastos.apk e abra no celular."

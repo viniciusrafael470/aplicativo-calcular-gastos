@@ -1,0 +1,6 @@
+{
+  "appId": "com.controlegastos.app",
+  "appName": "Controle de Gastos",
+  "webDir": "www",
+  "android": { "backgroundColor": "#eef1f5" }
+}

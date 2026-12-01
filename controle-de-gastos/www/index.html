@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a6c8c">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Controle de Gastos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Layout: coluna única estreita; total e medidor do limite no topo, abas por categoria, lista + formulário embaixo */
+:root {
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #e3e8ef;
+  --ink: #131f2b;
+  --ink-soft: #55657a;
+  --line: #d3dae4;
+  --accent: #0a6c8c;
+  --accent-ink: #ffffff;
+  --ok: #1d7a4f;
+  --warn: #b26a00;
+  --danger: #b3261e;
+  --danger-bg: #fbe9e7;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151d; --surface: #16202b; --surface-2: #1f2c3a; --ink: #e8eef5; --ink-soft: #93a4b8;
+    --line: #2a3a4b; --accent: #4cb8da; --accent-ink: #06222c; --ok: #5cc994; --warn: #f0b04a;
+    --danger: #ff8a80; --danger-bg: #3a1c1a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151d; --surface: #16202b; --surface-2: #1f2c3a; --ink: #e8eef5; --ink-soft: #93a4b8;
+  --line: #2a3a4b; --accent: #4cb8da; --accent-ink: #06222c; --ok: #5cc994; --warn: #f0b04a;
+  --danger: #ff8a80; --danger-bg: #3a1c1a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* resumo */
+.summary { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.total { font-family: var(--font-display); font-weight: 700; font-size: clamp(40px, 11vw, 60px); line-height: 1; letter-spacing: -.02em; }
+.meter { position: relative; height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.meter > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width .35s ease, background-color .2s; }
+.meter.warn > i { background: var(--warn); }
+.meter.over > i { background: var(--danger); }
+.meter-text { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; color: var(--ink-soft); }
+.meter-text strong { color: var(--ink); font-weight: 600; }
+.banner { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); border-radius: 10px; padding: 12px 14px; font-weight: 600; font-size: 15px; }
+.demo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px dashed var(--line); border-radius: 10px; padding: 10px 14px; font-size: 14px; color: var(--ink-soft); }
+
+/* abas */
+.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 620px) { .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tab { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--ink); font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tab span:first-child { font-size: 13px; color: var(--ink-soft); }
+.tab b { font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+.tab[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.tab[aria-selected="true"] span:first-child { color: var(--accent); font-weight: 600; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* painel */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.panel h2 { font-size: 22px; }
+form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field.wide { grid-column: 1 / -1; }
+label { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; min-width: 0; }
+.actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.err { color: var(--danger); font-size: 14px; font-weight: 500; }
+.btn { font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.small { padding: 6px 10px; font-size: 14px; }
+
+/* lista */
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.item-main { min-width: 0; flex: 1 1 180px; }
+.item-title { font-weight: 600; overflow-wrap: anywhere; }
+.item-meta { font-size: 14px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.item-value { font-family: var(--font-display); font-weight: 700; font-size: 18px; }
+.item-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tag { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: middle; }
+.empty { color: var(--ink-soft); padding: 8px 0 0; border-top: 1px solid var(--line); }
+li.editing { background: var(--surface-2); margin-inline: -12px; padding-inline: 12px; border-radius: 8px; border-top-color: transparent; }
+
+/* agenda de meses */
+.monthbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.monthbar h1 { font-size: 22px; flex: 1; text-align: center; }
+.monthbar h1::first-letter { text-transform: uppercase; }
+.monthbar .btn { min-width: 40px; }
+.now { align-self: center; }
+.tag.over { color: var(--danger); border-color: var(--danger); }
+.btn:disabled { opacity: .55; cursor: default; }
+.dialog.lim { border-color: var(--accent); }
+.dialog.lim h2 { color: var(--ink); }
+.actions2 { display: flex; gap: 8px; flex-wrap: wrap; }
+.meter-text .btn { margin-left: 4px; }
+
+/* alerta */
+.overlay { position: fixed; inset: 0; background: rgba(8, 14, 20, .6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+.dialog { background: var(--surface); border: 2px solid var(--danger); border-radius: 14px; max-width: 420px; width: 100%; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.dialog h2 { color: var(--danger); font-size: 24px; }
+.dialog p { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .meter > i { transition: none; } }
+
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <section class="summary" aria-label="Gasto total">
+    <div class="monthbar">
+      <button class="btn small" id="prev" type="button" aria-label="Mês anterior">&lsaquo;</button>
+      <h1 id="month-label"></h1>
+      <button class="btn small" id="next" type="button" aria-label="Próximo mês">&rsaquo;</button>
+    </div>
+    <button class="btn small now" id="now" type="button" hidden>Voltar para o mês atual</button>
+    <div class="eyebrow">Gasto total do mês</div>
+    <div class="total num" id="total">R$ 0,00</div>
+    <div class="meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="1100" aria-valuenow="0" aria-label="Gasto em relação ao limite de R$ 1.100,00"><i id="meter-fill"></i></div>
+    <div class="meter-text"><span id="meter-left"></span><span>Limite <strong class="num" id="limit-val"></strong> <button class="btn small" id="edit-limit" type="button">Alterar</button></span></div>
+    <div class="banner" id="banner" hidden>Você atingiu o limite de compras altas. Revise seus gastos antes de lançar novos.</div>
+  </section>
+
+  <div class="demo" id="demo" hidden>
+    <span>Estes lançamentos são exemplos. Apague-os para começar com os seus.</span>
+    <button class="btn small" id="clear-demo" type="button">Limpar exemplos</button>
+  </div>
+
+  <div class="tabs" id="tabs" role="tablist" aria-label="Categorias de gasto"></div>
+
+  <section class="panel" id="panel" role="tabpanel"></section>
+
+  <section class="panel" id="history" aria-label="Agenda de meses"></section>
+</div>
+
+<div class="overlay" id="limit-dialog" hidden>
+  <form class="dialog lim" id="limit-form" role="dialog" aria-modal="true" aria-labelledby="limit-title" novalidate>
+    <h2 id="limit-title"></h2>
+    <p id="limit-text"></p>
+    <div class="field">
+      <label for="limit-input">Limite total do mês (R$)</label>
+      <input id="limit-input" type="text" inputmode="decimal" placeholder="0,00">
+    </div>
+    <span class="err" id="limit-err" role="alert" hidden></span>
+    <div class="actions2">
+      <button class="btn primary" type="submit">Salvar limite</button>
+      <button class="btn" type="button" id="limit-alt"></button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="alert" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-text">
+    <h2 id="alert-title">Limite atingido</h2>
+    <p id="alert-text"></p>
+    <div><button class="btn primary" id="alert-ok" type="button">Entendi</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var DEFAULT_LIMIT = 1100;
+  var KEY = "controle-de-gastos-v1";
+  var CATS = [
+    { id: "parceladas", label: "Compras parceladas", fields: [
+      { k: "desc", l: "Compra", t: "text", wide: true, ph: "Ex.: Geladeira" },
+      { k: "valor", l: "Valor da parcela (R$)", t: "money" },
+      { k: "atual", l: "Parcela atual", t: "int" },
+      { k: "total", l: "Total de parcelas", t: "int" } ] },
+    { id: "casa", label: "Contas da casa", fields: [
+      { k: "desc", l: "Conta", t: "text", wide: true, ph: "Ex.: Energia" },
+      { k: "valor", l: "Valor (R$)", t: "money" },
+      { k: "data", l: "Vencimento", t: "date" } ] },
+    { id: "ifood", label: "iFood", fields: [
+      { k: "desc", l: "Pedido ou restaurante", t: "text", wide: true, ph: "Ex.: Pizza de sábado" },
+      { k: "valor", l: "Valor (R$)", t: "money" },
+      { k: "data", l: "Data", t: "date" } ] },
+    { id: "alheio", label: "Gasto alheio", fields: [
+      { k: "desc", l: "O que foi pago", t: "text", wide: true, ph: "Ex.: Presente" },
+      { k: "quem", l: "Pago por quem", t: "text", ph: "Ex.: Irmão" },
+      { k: "valor", l: "Valor (R$)", t: "money" },
+      { k: "data", l: "Data", t: "date" } ] }
+  ];
+  var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  function today() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+  function dm(s) { if (!s) return ""; var p = s.split("-"); return p[2] + "/" + p[1]; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function parseMoney(v) {
+    var s = String(v).trim().replace(/R\$\s?/i, "").replace(/\s/g, "");
+    if (s.indexOf(",") > -1) s = s.replace(/\./g, "").replace(",", ".");
+    var n = parseFloat(s);
+    return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+  }
+  function moneyIn(n) { return String(n).replace(".", ","); }
+
+  function demo() {
+    var d = today();
+    return {
+      parceladas: [
+        { id: uid(), desc: "Geladeira", valor: 189.9, atual: 4, total: 10, demo: 1 },
+        { id: uid(), desc: "Tênis de corrida", valor: 120, atual: 2, total: 5, demo: 1 } ],
+      casa: [
+        { id: uid(), desc: "Energia", valor: 210, data: d, demo: 1 },
+        { id: uid(), desc: "Internet", valor: 99.9, data: d, demo: 1 } ],
+      ifood: [ { id: uid(), desc: "Pizza de sábado", valor: 62.5, data: d, demo: 1 } ],
+      alheio: [ { id: uid(), desc: "Presente de aniversário", quem: "Irmão", valor: 150, data: d, demo: 1 } ]
+    };
+  }
+  var KEY2 = "controle-de-gastos-v2";
+  var cur = today().slice(0, 7), sel = cur;
+  var mem = null;
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY2);
+      if (raw) { var o = JSON.parse(raw); if (o && o.months) return o; }
+      var old = localStorage.getItem(KEY);
+      if (old) { var p = JSON.parse(old); if (p && p.parceladas) { var mm = {}; mm[cur] = p; return { months: mm }; } }
+    } catch (e) {}
+    if (mem) return mem;
+    var first = {}; first[cur] = demo();
+    return { months: first };
+  }
+  function save() { mem = state; try { localStorage.setItem(KEY2, JSON.stringify(state)); } catch (e) {} }
+
+  var state = load();
+  if (!state.limits) state.limits = {};
+  // Limite do mês: o definido para ele; senão o do mês anterior mais recente; senão o padrão.
+  function limitFor(k) {
+    if (state.limits[k] != null) return state.limits[k];
+    var before = Object.keys(state.limits).filter(function (x) { return x < k; }).sort();
+    return before.length ? state.limits[before[before.length - 1]] : DEFAULT_LIMIT;
+  }
+  function lim() { return limitFor(sel); }
+  var active = "parceladas", editId = null, confirmId = null, error = "";
+
+  function M() {
+    var m = state.months[sel] || (state.months[sel] = {});
+    CATS.forEach(function (c) { if (!Array.isArray(m[c.id])) m[c.id] = []; });
+    return m;
+  }
+  function monthLabel(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); }
+  function shift(k, n) { var p = k.split("-"); var d = new Date(+p[0], +p[1] - 1 + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function defDate() { return sel === cur ? today() : sel + "-01"; }
+
+  function sum(list) { return list.reduce(function (a, i) { return a + (Number(i.valor) || 0); }, 0); }
+  function monthTotal(k) { var m = state.months[k] || {}; return CATS.reduce(function (a, c) { return a + sum(m[c.id] || []); }, 0); }
+  function grand() { return monthTotal(sel); }
+  function hasDemo() {
+    return Object.keys(state.months).some(function (k) {
+      var m = state.months[k];
+      return CATS.some(function (c) { return (m[c.id] || []).some(function (i) { return i.demo; }); });
+    });
+  }
+  var $ = function (id) { return document.getElementById(id); };
+
+  function renderSummary() {
+    var L = lim(), t = grand(), pct = Math.min(100, (t / L) * 100);
+    $("total").textContent = brl.format(t);
+    $("month-label").textContent = monthLabel(sel);
+    $("now").hidden = sel === cur;
+    var m = $("meter");
+    m.className = "meter" + (t >= L ? " over" : t >= L * 0.8 ? " warn" : "");
+    m.setAttribute("aria-valuenow", String(Math.round(t)));
+    $("meter-fill").style.width = pct + "%";
+    $("meter-left").textContent = t >= L ? "Passou " + brl.format(t - L) + " do limite" : "Faltam " + brl.format(L - t);
+    $("banner").hidden = t < L;
+    $("demo").hidden = !hasDemo();
+    $("limit-val").textContent = brl.format(L);
+    m.setAttribute("aria-valuemax", String(L));
+    m.setAttribute("aria-label", "Gasto em relação ao limite de " + brl.format(L));
+  }
+
+  function renderTabs() {
+    $("tabs").innerHTML = CATS.map(function (c) {
+      return '<button type="button" role="tab" class="tab" data-tab="' + c.id + '" aria-selected="' + (c.id === active) + '">' +
+        "<span>" + esc(c.label) + '</span><b class="num">' + brl.format(sum(M()[c.id])) + "</b></button>";
+    }).join("");
+  }
+
+  function meta(c, i) {
+    if (c.id === "parceladas") return "Parcela " + i.atual + " de " + i.total;
+    if (c.id === "casa") return "Vence em " + dm(i.data);
+    if (c.id === "alheio") return (i.quem ? esc(i.quem) + " · " : "") + dm(i.data);
+    return dm(i.data);
+  }
+
+  function fieldHtml(f, item) {
+    var v = item ? item[f.k] : (f.t === "date" ? defDate() : f.k === "atual" ? 1 : "");
+    if (item && f.t === "money") v = moneyIn(v);
+    var type = f.t === "date" ? "date" : f.t === "int" ? "number" : "text";
+    var extra = f.t === "money" ? ' inputmode="decimal" placeholder="0,00"' : f.t === "int" ? ' min="1" step="1" inputmode="numeric"' : f.ph ? ' placeholder="' + esc(f.ph) + '"' : "";
+    return '<div class="field' + (f.wide ? " wide" : "") + '"><label for="f-' + f.k + '">' + esc(f.l) + '</label><input id="f-' + f.k + '" name="' + f.k + '" type="' + type + '" value="' + esc(v) + '"' + extra + "></div>";
+  }
+
+  function renderPanel() {
+    var c = CATS.filter(function (x) { return x.id === active; })[0];
+    var list = M()[c.id];
+    var editing = editId ? list.filter(function (i) { return i.id === editId; })[0] : null;
+    var html = '<div class="panel-head"><h2>' + esc(c.label) + '</h2><span class="num" style="color:var(--ink-soft)">Subtotal <strong style="color:var(--ink)">' + brl.format(sum(list)) + "</strong></span></div>";
+    html += '<form id="form" novalidate>' + c.fields.map(function (f) { return fieldHtml(f, editing); }).join("");
+    html += '<div class="actions"><button class="btn primary" type="submit">' + (editing ? "Salvar alterações" : "Adicionar") + "</button>";
+    if (editing) html += '<button class="btn" type="button" id="cancel">Cancelar</button>';
+    html += (error ? '<span class="err" role="alert">' + esc(error) + "</span>" : "") + "</div></form>";
+    if (!list.length) {
+      html += '<p class="empty">Nenhum lançamento aqui ainda. Preencha o formulário acima para adicionar o primeiro.</p>';
+    } else {
+      html += "<ul>" + list.map(function (i) {
+        var tools = confirmId === i.id
+          ? '<span class="item-meta">Remover?</span><button class="btn danger small" type="button" data-yes="' + i.id + '">Sim</button><button class="btn small" type="button" data-no="1">Não</button>'
+          : '<button class="btn small" type="button" data-edit="' + i.id + '">Editar</button><button class="btn small" type="button" data-del="' + i.id + '">Remover</button>';
+        return '<li class="' + (i.id === editId ? "editing" : "") + '"><div class="item-main"><div class="item-title">' + esc(i.desc) + (i.demo ? '<span class="tag">Exemplo</span>' : "") + '</div><div class="item-meta">' + meta(c, i) + '</div></div><div class="item-value num">' + brl.format(i.valor) + '</div><div class="item-tools">' + tools + "</div></li>";
+      }).join("") + "</ul>";
+    }
+    $("panel").innerHTML = html;
+  }
+
+  function renderHistory() {
+    var keys = Object.keys(state.months).filter(function (k) { return k === cur || monthTotal(k) > 0; }).sort().reverse();
+    $("history").innerHTML = '<div class="panel-head"><h2>Agenda de meses</h2><span class="item-meta">Toque em um mês para ver os lançamentos dele</span></div><ul>' +
+      keys.map(function (k) {
+        var t = monthTotal(k);
+        return '<li><div class="item-main"><div class="item-title">' + esc(monthLabel(k)) + (k === cur ? '<span class="tag">Atual</span>' : "") + (t >= limitFor(k) ? '<span class="tag over">Passou do limite</span>' : "") +
+          '</div></div><div class="item-value num">' + brl.format(t) + '</div><div class="item-tools"><button class="btn small" type="button" data-month="' + k + '"' + (k === sel ? " disabled" : "") + ">" + (k === sel ? "Aberto" : "Abrir") + "</button></div></li>";
+      }).join("") + "</ul>";
+  }
+
+  function render() { renderSummary(); renderTabs(); renderPanel(); renderHistory(); }
+
+  function go(k) { sel = k; editId = null; confirmId = null; error = ""; render(); }
+  $("prev").addEventListener("click", function () { go(shift(sel, -1)); });
+  $("next").addEventListener("click", function () { go(shift(sel, 1)); });
+  $("now").addEventListener("click", function () { go(cur); });
+  $("history").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-month]"); if (!b) return;
+    go(b.getAttribute("data-month")); window.scrollTo(0, 0);
+  });
+
+  function showAlert() {
+    $("alert-text").textContent = "Seu gasto total chegou a " + brl.format(grand()) + ", acima do limite de " + brl.format(lim()) + ". Pense bem antes de fazer novas compras.";
+    $("alert").hidden = false;
+    $("alert-ok").focus();
+  }
+
+  $("alert-ok").addEventListener("click", function () { $("alert").hidden = true; });
+  $("clear-demo").addEventListener("click", function () {
+    Object.keys(state.months).forEach(function (k) {
+      CATS.forEach(function (c) {
+        if (state.months[k][c.id]) state.months[k][c.id] = state.months[k][c.id].filter(function (i) { return !i.demo; });
+      });
+    });
+    editId = null; confirmId = null; save(); render();
+  });
+
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-tab]"); if (!b) return;
+    active = b.getAttribute("data-tab"); editId = null; confirmId = null; error = ""; render();
+  });
+
+  $("panel").addEventListener("click", function (e) {
+    var t = e.target.closest("button"); if (!t) return;
+    var list = M()[active];
+    if (t.id === "cancel") { editId = null; error = ""; render(); }
+    else if (t.hasAttribute("data-edit")) { editId = t.getAttribute("data-edit"); confirmId = null; error = ""; render(); $("f-desc").focus(); }
+    else if (t.hasAttribute("data-del")) { confirmId = t.getAttribute("data-del"); render(); }
+    else if (t.hasAttribute("data-no")) { confirmId = null; render(); }
+    else if (t.hasAttribute("data-yes")) {
+      var id = t.getAttribute("data-yes");
+      M()[active] = list.filter(function (i) { return i.id !== id; });
+      if (editId === id) editId = null;
+      confirmId = null; save(); render();
+    }
+  });
+
+  $("panel").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = CATS.filter(function (x) { return x.id === active; })[0];
+    var data = {}, msg = "";
+    c.fields.forEach(function (f) {
+      var raw = $("f-" + f.k).value.trim();
+      if (f.t === "money") { data[f.k] = parseMoney(raw); if (!(data[f.k] > 0)) msg = "Informe um valor maior que zero."; }
+      else if (f.t === "int") { data[f.k] = parseInt(raw, 10); if (!(data[f.k] >= 1)) msg = "Informe um número de parcelas válido."; }
+      else { data[f.k] = raw; if (f.k === "desc" && !raw) msg = "Escreva uma descrição."; if (f.t === "date" && !raw) msg = "Escolha uma data."; }
+    });
+    if (!msg && c.id === "parceladas" && data.atual > data.total) msg = "A parcela atual não pode passar do total de parcelas.";
+    if (msg) { error = msg; renderPanel(); return; }
+    error = "";
+    var list = M()[active];
+    if (editId) {
+      list.forEach(function (i, n) { if (i.id === editId) list[n] = Object.assign({ id: i.id }, data); });
+      editId = null;
+    } else {
+      data.id = uid(); list.push(data);
+    }
+    save(); render();
+    if (grand() >= lim()) showAlert();
+  });
+
+  // limite do mês
+  var limMode = "manual";
+  function openLimit(mode) {
+    limMode = mode;
+    var v = lim();
+    $("limit-title").textContent = mode === "auto" ? "Defina o limite do mês" : "Limite de " + monthLabel(sel);
+    $("limit-text").textContent = mode === "auto"
+      ? "Quanto você pode gastar em " + monthLabel(sel) + "? Você pode mudar isso depois."
+      : "Quanto você pode gastar neste mês?";
+    $("limit-input").value = moneyIn(v);
+    $("limit-alt").textContent = mode === "auto" ? "Manter " + brl.format(v) : "Cancelar";
+    $("limit-err").hidden = true;
+    $("limit-dialog").hidden = false;
+    $("limit-input").focus(); $("limit-input").select();
+  }
+  function setLimit(v) { state.limits[sel] = v; save(); $("limit-dialog").hidden = true; render(); }
+  $("limit-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = parseMoney($("limit-input").value);
+    if (!(v > 0)) { $("limit-err").textContent = "Informe um valor maior que zero."; $("limit-err").hidden = false; return; }
+    setLimit(v);
+  });
+  $("limit-alt").addEventListener("click", function () {
+    if (limMode === "auto") setLimit(lim()); else $("limit-dialog").hidden = true;
+  });
+  $("edit-limit").addEventListener("click", function () { openLimit("manual"); });
+
+  render();
+  if (state.limits[cur] == null) openLimit("auto");
+})();
+</script>
+</body>
+</html>
